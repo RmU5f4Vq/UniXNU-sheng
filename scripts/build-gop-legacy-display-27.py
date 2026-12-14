@@ -36,8 +36,13 @@ slots = [(int(t, 16), int(d, 16)) for t, d in abi['slots']]
 D, R, N = abi['display'], abi['request'], abi.get('notify', {})
 
 
+# A hosted runner compiles the whole ath12k tree for the first time here, which
+# runs past five minutes on a cold cache; 300 s is the floor, not the ceiling.
+RUN_TIMEOUT = int(os.environ.get('UNIXNU_RUN_TIMEOUT') or 300)
+
+
 def run(cmd, **kw):
-    return subprocess.check_output([str(x) for x in cmd], timeout=300, **kw)
+    return subprocess.check_output([str(x) for x in cmd], timeout=RUN_TIMEOUT, **kw)
 
 
 def require(v, why):
