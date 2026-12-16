@@ -420,15 +420,22 @@ def main():
     for site, stage, _ in sites:
         struct.pack_into('<I', data, file_offset(site), branch(site, CAVES[stage]))
     if args.panic_screen:
-        # Right after the code of the last probe cave in use, so the padding is shared as tightly as possible,
-        # up to the end of the zero padding, where the next page of kernel text starts.
-        PANIC_CAVE = (max(stage_end.values()) + 15) & ~15
-        # PANIC_CAVE_END is a page boundary in this layout, so the old loop never ran
-        # and the screen was held to a page that is 0xa4f bytes short of what it needs.
-        # Walk the zero padding itself: stop at the first non-zero word, which is where
-        # the next kernel text page begins.
+        # The zero run after the probe caves is 0x2a40 bytes on this layout, and the
+        # screen needs 0xa4f. Placing it right after the last cave left only 0xa40
+        # bytes below PANIC_CAVE_END, 15 short, so start at the beginning of the run
+        # instead and walk it whole: PANIC_CAVE_END is where the next kernel text page
+        # begins, not where the padding does.
+        def zero_run_start(from_va):
+            start = from_va
+            while True:
+                at = file_offset(start - 16)
+                if at < 0 or any(data[at:file_offset(start)]):
+                    return start
+                start -= 16
+
+        PANIC_CAVE = zero_run_start((max(stage_end.values()) + 15) & ~15)
         cave_end = PANIC_CAVE_END
-        limit = min(PANIC_CAVE + 0x4000, PANIC_CAVE_END + 0x1000)
+        limit = PANIC_CAVE_END + 0x1000
         while cave_end < limit:
             at = file_offset(cave_end)
             if at < 0 or at + 4 > len(data) or any(data[at:at + 4]):
